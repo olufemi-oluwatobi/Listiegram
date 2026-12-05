@@ -9,7 +9,7 @@ import { useSession } from '../lib/session';
 import { slidesFor } from '../render/draw';
 import { Button, Ic, Seg, TopBar } from '../ui';
 
-export default function FormPreview() {
+export default function TemplatePreview() {
   const { id } = useParams();
   const nav = useNavigate();
   const { me, toast } = useSession();
@@ -19,13 +19,13 @@ export default function FormPreview() {
   const [slide, setSlide] = useState(0);
   const [busy, setBusy] = useState(false);
   const data = useMemo(() => (form ? sampleCard(form, { skin }) : null), [form, skin]);
-  if (!form || !data) return <TopBar back="/" title="Form not found" />;
+  if (!form || !data) return <TopBar back="/" title="Template not found" />;
   const slides = slidesFor(data);
   const cur = slides[Math.min(slide, slides.length - 1)]!;
 
   const use = async () => {
-    if (!me) { nav(`/signin?next=${encodeURIComponent(`/forms/${form.id}`)}`); return; }
-    if (!me.handle) { nav(`/setup?next=${encodeURIComponent(`/forms/${form.id}`)}`); return; }
+    if (!me) { nav(`/signin?next=${encodeURIComponent(`/templates/${form.id}`)}`); return; }
+    if (!me.handle) { nav(`/setup?next=${encodeURIComponent(`/templates/${form.id}`)}`); return; }
     setBusy(true);
     try {
       const l = await api<List>('/lists', { body: { form_id: form.id, style: { skin } } });
@@ -63,8 +63,8 @@ export default function FormPreview() {
         <div className="mt-3.5">
           <Seg label="Shape" value={format} onChange={setFormat} options={[{ id: 'story', label: 'Story 9:16' }, { id: 'post', label: 'Post 4:5' }, { id: 'square', label: 'Square' }]} />
         </div>
-        <p className="mt-3 text-[13px] leading-snug text-mute">{form.blurb} Every shape comes with it; pick where to post at the end.</p>
-        <div className="mt-auto pt-5"><Button onClick={use} disabled={busy} className="w-full">{busy ? 'Making your copy…' : <>Use this form <Ic.Arrow /></>}</Button></div>
+        <p className="mt-3 text-[13px] leading-snug text-mute">{form.blurb} Every shape comes with it; you pick where to post at the end.</p>
+        <div className="mt-auto pt-5"><Button onClick={use} disabled={busy} className="w-full">{busy ? 'Making your copy…' : <>Use this template <Ic.Arrow /></>}</Button></div>
       </div>
     </div>
   );

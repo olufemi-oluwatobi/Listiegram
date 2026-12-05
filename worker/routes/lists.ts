@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 import type { AppEnv } from '../env';
 import type { CatalogItem } from '../../shared/types';
-import { FORMS, fillYear, formById, type ItemKind } from '../../shared/forms';
+import { FORMS, defaultStyle, fillYear, formById, pickTemplate, titleFor, type ItemKind } from '../../shared/forms';
 import { requireAdmin, requireUser } from '../lib/auth';
 import { bad, forbidden, newId, notFound, now, text } from '../lib/util';
 import { cards, cleanStyle, freeSlug, listRow, loadList, loadListBySlug, MAX_ITEMS } from '../lib/lists';
@@ -28,29 +28,62 @@ const ownUpload = async (db: D1Database, key: unknown, userId: string) => {
   return key;
 };
 
+type Row = { id: string; kind: string; title: string; creator: string | null; image: string | null };
+
+/** A search result (or an item already in our catalog) as a row of our catalog, saved the first time anyone lists it. */
+async function catalogRow(db: D1Database, userId: string, it: CatalogItem, t: number): Promise<Row> {
+  if (it.id) {
+    const found = await db.prepare('SELECT id, kind, title, creator, image FROM items WHERE id = ? AND (public = 1 OR created_by = ?)').bind(it.id, userId).first<Row>();
+    if (!found) throw notFound('That item is gone');
+    return found;
+  }
+  const title = text(it.title, 120);
+  if (!title || !text(it.source, 20) || !text(it.source_id, 120)) throw bad('That item is missing its details', 'bad_item');
+  let image = rawImage(it.image);
+  if (image && (!image.startsWith('https://') || !IMAGE_HOSTS.some(h => h.test(new URL(image!).host)))) image = null;
+  const source = String(it.source).slice(0, 20), sourceId = String(it.source_id).slice(0, 120);
+  await db.prepare(`INSERT INTO items (id, kind, title, creator, year, detail, image, source, source_id, public, created_by, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?) ON CONFLICT(source, source_id) DO NOTHING`)
+    .bind(newId('i_'), kindOf(it.kind), title, text(it.creator, 80), Number.isInteger(it.year) ? it.year : null, text(it.detail, 60), image, source, sourceId, userId, t).run();
+  return (await db.prepare('SELECT id, kind, title, creator, image FROM items WHERE source = ? AND source_id = ?').bind(source, sourceId).first<Row>())!;
+}
+
 // ---------- catalog ----------
 
 lists.get('/catalog/search', async c => {
-  const kind = kindOf(c.req.query('kind'));
+  const kind = c.req.query('kind') === 'all' ? 'all' as const : kindOf(c.req.query('kind'));
   const q = (c.req.query('q') ?? '').trim().slice(0, 80);
   return c.json(await searchCatalog(c.env, kind, q, c.get('viewer')?.id ?? null));
 });
 
 // ---------- lists ----------
 
+/** A new list: from a template ({ form_id }), or from picked items ({ items }), which also choose the template. */
 lists.post('/lists', async c => {
   const v = requireUser(c);
   if (!v.handle) throw bad('Pick a handle first', 'no_handle');
-  const b = await body(c);
-  const form = formById(String(b.form_id ?? ''));
-  const drafts = await c.env.DB.prepare(`SELECT COUNT(*) AS n FROM lists WHERE user_id = ? AND status = 'draft'`).bind(v.id).first<{ n: number }>();
+  const b = await body<{ form_id?: string; style?: Record<string, unknown>; items?: CatalogItem[] }>(c);
+  const db = c.env.DB;
+  const drafts = await db.prepare(`SELECT COUNT(*) AS n FROM lists WHERE user_id = ? AND status = 'draft'`).bind(v.id).first<{ n: number }>();
   if ((drafts?.n ?? 0) >= 100) throw bad('You have 100 drafts. Finish or delete some first', 'too_many_drafts');
-  const title = fillYear(form.title), subtitle = fillYear(form.subtitle);
+  const picked = Array.isArray(b.items) ? b.items.slice(0, MAX_ITEMS) : [];
+  const form = b.form_id ? formById(String(b.form_id)) : pickTemplate(picked.map(i => kindOf(i?.kind)));
+  if (picked.length > form.max) throw bad(`This template holds ${form.max} items`, 'list_full');
+  const title = titleFor(form, picked.length), subtitle = fillYear(form.subtitle);
   const style = cleanStyle({ ...(b.style ?? {}) }, form.id);
   const id = newId('l_'), t = now();
-  await c.env.DB.prepare(`INSERT INTO lists (id, user_id, slug, form_id, title, subtitle, style, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .bind(id, v.id, await freeSlug(c.env.DB, v.id, `${title} ${subtitle}`), form.id, title, subtitle, JSON.stringify(style), t, t).run();
-  return c.json(await loadList(c.env.DB, id, v.id));
+  const rows: Row[] = [];
+  for (const it of picked) rows.push(await catalogRow(db, v.id, it, t));
+  await db.batch([
+    db.prepare(`INSERT INTO lists (id, user_id, slug, form_id, title, subtitle, style, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(id, v.id, await freeSlug(db, v.id, `${title} ${subtitle}`), form.id, title, subtitle, JSON.stringify(style), t, t),
+    ...rows.flatMap((row, i) => [
+      db.prepare(`INSERT INTO list_items (id, list_id, position, item_id, kind, title, creator, image, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .bind(newId('li_'), id, i, row.id, row.kind, row.title, row.creator, row.image, t),
+      db.prepare('UPDATE items SET uses = uses + 1 WHERE id = ?').bind(row.id),
+    ]),
+  ]);
+  return c.json(await loadList(db, id, v.id));
 });
 
 lists.get('/lists/:id', async c => c.json(await loadList(c.env.DB, c.req.param('id'), c.get('viewer')?.id ?? null)));
@@ -60,15 +93,29 @@ lists.get('/u/:handle/:slug', async c => c.json(await loadListBySlug(c.env.DB, c
 lists.patch('/lists/:id', async c => {
   const { v, r } = await owned(c, c.req.param('id'));
   const b = await body(c);
-  const title = b.title !== undefined ? text(b.title, 40) ?? r.title : r.title;
-  const subtitle = b.subtitle !== undefined ? text(b.subtitle, 60) ?? '' : r.subtitle;
-  const cur = cleanStyle(JSON.parse(r.style), r.form_id);
-  const style = b.style !== undefined ? cleanStyle(b.style, r.form_id, cur) : cur;
+  const db = c.env.DB;
+  let formId = r.form_id, title = r.title, subtitle = r.subtitle;
+  let style = cleanStyle(JSON.parse(r.style), r.form_id);
+  // a new template brings its look; the words change too, unless the person already wrote their own
+  if (b.form_id !== undefined && String(b.form_id) !== r.form_id) {
+    const next = formById(String(b.form_id)), prev = formById(r.form_id);
+    if (next.id !== String(b.form_id)) throw bad('No such template', 'bad_template');
+    const n = (await db.prepare('SELECT COUNT(*) AS n FROM list_items WHERE list_id = ?').bind(r.id).first<{ n: number }>())?.n ?? 0;
+    if (n > next.max) throw bad(`That template holds ${next.max} items. Remove ${n - next.max} first`, 'list_full');
+    const kept = { shine: style.shine, notes: style.notes, stamp: style.stamp, remix: style.remix };
+    style = { ...defaultStyle(next), ...kept };
+    if (title === titleFor(prev, n) || title === fillYear(prev.title)) title = titleFor(next, n);
+    if (subtitle === fillYear(prev.subtitle)) subtitle = fillYear(next.subtitle);
+    formId = next.id;
+  }
+  if (b.title !== undefined) title = text(b.title, 40) ?? title;
+  if (b.subtitle !== undefined) subtitle = text(b.subtitle, 60) ?? '';
+  if (b.style !== undefined) style = cleanStyle(b.style, formId, style);
   // a draft's address follows its title; once shared, it stays put so links keep working
-  const slug = r.status === 'draft' && (title !== r.title || subtitle !== r.subtitle) ? await freeSlug(c.env.DB, v.id, `${title} ${subtitle}`, r.id) : r.slug;
-  await c.env.DB.prepare('UPDATE lists SET title = ?, subtitle = ?, style = ?, slug = ?, updated_at = ? WHERE id = ?')
-    .bind(title, subtitle, JSON.stringify(style), slug, now(), r.id).run();
-  return c.json(await loadList(c.env.DB, r.id, v.id));
+  const slug = r.status === 'draft' && (title !== r.title || subtitle !== r.subtitle) ? await freeSlug(db, v.id, `${title} ${subtitle}`, r.id) : r.slug;
+  await db.prepare('UPDATE lists SET form_id = ?, title = ?, subtitle = ?, style = ?, slug = ?, updated_at = ? WHERE id = ?')
+    .bind(formId, title, subtitle, JSON.stringify(style), slug, now(), r.id).run();
+  return c.json(await loadList(db, r.id, v.id));
 });
 
 lists.delete('/lists/:id', async c => {
@@ -84,27 +131,11 @@ lists.post('/lists/:id/items', async c => {
   const db = c.env.DB, t = now();
   const count = (await db.prepare('SELECT COUNT(*) AS n FROM list_items WHERE list_id = ?').bind(r.id).first<{ n: number }>())?.n ?? 0;
   const max = Math.min(MAX_ITEMS, formById(r.form_id).max);
-  if (count >= max) throw bad(`This form holds ${max} items`, 'list_full');
+  if (count >= max) throw bad(`This template holds ${max} items`, 'list_full');
 
-  let row: { id: string; kind: string; title: string; creator: string | null; image: string | null };
+  let row: Row;
   if (b.item) {
-    const it = b.item;
-    if (it.id) {
-      const found = await db.prepare('SELECT id, kind, title, creator, image FROM items WHERE id = ? AND (public = 1 OR created_by = ?)').bind(it.id, v.id).first<any>();
-      if (!found) throw notFound('That item is gone');
-      row = found;
-    } else {
-      const title = text(it.title, 120);
-      if (!title || !text(it.source, 20) || !text(it.source_id, 120)) throw bad('That item is missing its details', 'bad_item');
-      let image = rawImage(it.image);
-      if (image && (!image.startsWith('https://') || !IMAGE_HOSTS.some(h => h.test(new URL(image!).host)))) image = null;
-      const id = newId('i_');
-      await db.prepare(`INSERT INTO items (id, kind, title, creator, year, detail, image, source, source_id, public, created_by, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?) ON CONFLICT(source, source_id) DO NOTHING`)
-        .bind(id, kindOf(it.kind), title, text(it.creator, 80), Number.isInteger(it.year) ? it.year : null, text(it.detail, 60), image,
-          String(it.source).slice(0, 20), String(it.source_id).slice(0, 120), v.id, t).run();
-      row = (await db.prepare('SELECT id, kind, title, creator, image FROM items WHERE source = ? AND source_id = ?').bind(String(it.source).slice(0, 20), String(it.source_id).slice(0, 120)).first<any>())!;
-    }
+    row = await catalogRow(db, v.id, b.item, t);
   } else if (b.own) {
     const o = b.own;
     const title = text(o.title, 120);

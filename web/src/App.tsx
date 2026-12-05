@@ -1,10 +1,12 @@
-import { lazy, Suspense, type ReactNode } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useRef, type ReactNode } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { SessionProvider, useSession } from './lib/session';
 import { BottomNav, Spinner } from './ui';
-import Forms from './pages/Forms';
+import Home, { startList } from './pages/Home';
+import { errText } from './lib/api';
+import { takePicked } from './lib/search';
 
-const FormPreview = lazy(() => import('./pages/FormPreview'));
+const TemplatePreview = lazy(() => import('./pages/TemplatePreview'));
 const Editor = lazy(() => import('./pages/Editor'));
 const StylePage = lazy(() => import('./pages/Style'));
 const Ship = lazy(() => import('./pages/Ship'));
@@ -26,6 +28,24 @@ export function Gate({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+/** After sign-in: turns the picks made while signed out into a list, then opens it. */
+function Start() {
+  const nav = useNavigate();
+  const { toast } = useSession();
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    const items = takePicked();
+    if (!items.length) { nav('/', { replace: true }); return; }
+    startList(items).then(l => { sessionStorage.removeItem('lg_tray'); nav(`/edit/${l.id}`, { replace: true }); })
+      .catch(e => { toast(errText(e)); nav('/', { replace: true }); });
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  return <Spinner label="Making your list" />;
+}
+
+function OldFormLink() { const { id } = useParams(); return <Navigate to={`/templates/${id}`} replace />; }
+
 /** /@handle and /@handle/list — anything else at the top level is not a page. */
 function At({ list }: { list?: boolean }) {
   const { at } = useParams();
@@ -39,7 +59,7 @@ function NotFound() {
       <div>
         <p className="font-display text-[64px] leading-none">404</p>
         <p className="mt-2 font-serif text-[26px] italic text-mute">nothing on this list.</p>
-        <a href="/" className="mt-6 inline-flex h-12 items-center rounded-full bg-paper px-6 font-bold text-ink">Back to forms</a>
+        <a href="/" className="mt-6 inline-flex h-12 items-center rounded-full bg-paper px-6 font-bold text-ink">Back home</a>
       </div>
     </div>
   );
@@ -53,9 +73,11 @@ function Shell() {
     <div className="mx-auto min-h-dvh max-w-[480px] bg-ink">
       <Suspense fallback={<Spinner />}>
         <Routes>
-          <Route path="/" element={<Forms />} />
+          <Route path="/" element={<Home />} />
+          <Route path="/start" element={<Gate><Start /></Gate>} />
           <Route path="/explore" element={<Explore />} />
-          <Route path="/forms/:id" element={<FormPreview />} />
+          <Route path="/templates/:id" element={<TemplatePreview />} />
+          <Route path="/forms/:id" element={<OldFormLink />} />
           <Route path="/edit/:id" element={<Gate><Editor /></Gate>} />
           <Route path="/edit/:id/style" element={<Gate><StylePage /></Gate>} />
           <Route path="/edit/:id/share" element={<Gate><Ship /></Gate>} />

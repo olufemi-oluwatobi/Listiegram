@@ -2,16 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { formById, KIND_LABEL, type ItemKind } from '../../../shared/forms';
 import type { CatalogItem, List } from '../../../shared/types';
 import { api, errText, upload } from '../lib/api';
-import { itunesSearch } from '../lib/itunes';
+import { keyOf, useCatalogSearch } from '../lib/search';
 import { useSession } from '../lib/session';
 import { coverAspect } from '../render/draw';
 import { Ic, Sheet, Switch } from '../ui';
 import { COVER_ASPECTS, Crop } from './Crop';
 
 const TABS: ItemKind[] = ['book', 'music', 'film', 'place', 'food', 'other'];
-const TAB_LABEL: Record<ItemKind, string> = { book: 'Books', music: 'Music', film: 'Film', place: 'Places', food: 'Food', other: 'Other' };
+export const TAB_LABEL: Record<ItemKind, string> = { book: 'Books', music: 'Music', film: 'Film', place: 'Places', food: 'Food', other: 'Other' };
 const HINT: Record<ItemKind, string> = { book: 'Title or author', music: 'Album, song or artist', film: 'Film, show or director', place: 'City, place or spot', food: 'Dish or restaurant', other: 'Anything' };
-const keyOf = (r: CatalogItem) => `${r.source}|${r.source_id}`;
 
 export function Thumb({ image, title, kind, size = 48 }: { image: string | null; title: string; kind: ItemKind; size?: number }) {
   const a = coverAspect(kind);
@@ -30,31 +29,14 @@ export function CatalogSheet({ list, open, onClose, onChange, startOwn = false }
   const { toast } = useSession();
   const [kind, setKind] = useState<ItemKind>(form.kind);
   const [q, setQ] = useState('');
-  const [results, setResults] = useState<CatalogItem[] | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [added, setAdded] = useState<Map<string, string>>(new Map());   // result → list item id
   const [own, setOwn] = useState(startOwn);
-  const [sourceDown, setSourceDown] = useState(false);
   const max = Math.min(12, form.max);
   const full = list.items.length >= max;
 
   useEffect(() => { if (open) { setOwn(startOwn); setAdded(new Map()); } }, [open, startOwn]);
-  useEffect(() => {
-    if (!open || own) return;
-    let on = true;
-    const t = setTimeout(() => {
-      const term = q.trim();
-      const ours = api<{ results: CatalogItem[] }>(`/catalog/search?kind=${kind}&q=${encodeURIComponent(term)}`).then(r => r.results).catch(() => [] as CatalogItem[]);
-      const apple = term && (kind === 'music' || kind === 'film') ? itunesSearch(kind, term).then(r => ({ r, ok: true }), () => ({ r: [] as CatalogItem[], ok: false })) : Promise.resolve({ r: [] as CatalogItem[], ok: true });
-      void Promise.all([ours, apple]).then(([a, b]) => {
-        if (!on) return;
-        const seen = new Set(a.map(keyOf));
-        setResults([...a, ...b.r.filter(x => !seen.has(keyOf(x)))].slice(0, 24));
-        setSourceDown(!b.ok);
-      });
-    }, q ? 280 : 0);
-    return () => { on = false; clearTimeout(t); };
-  }, [kind, q, open, own]);
+  const { results, sourceDown } = useCatalogSearch(kind, q, open && !own);
 
   const toggle = async (r: CatalogItem) => {
     const k = keyOf(r);
@@ -66,7 +48,7 @@ export function CatalogSheet({ list, open, onClose, onChange, startOwn = false }
         setAdded(m => { const n = new Map(m); n.delete(k); return n; });
         onChange(l);
       } else {
-        if (full) { toast(`This form holds ${max}. Remove one to add another`); return; }
+        if (full) { toast(`This template holds ${max}. Remove one to add another`); return; }
         const before = new Set(list.items.map(i => i.id));
         const l = await api<List>(`/lists/${list.id}/items`, { body: { item: r } });
         const fresh = l.items.find(i => !before.has(i.id));
@@ -94,7 +76,7 @@ export function CatalogSheet({ list, open, onClose, onChange, startOwn = false }
           </label>
           <div role="tablist" aria-label="Catalog" className="noscroll mx-5 mt-3.5 flex gap-1.5 overflow-x-auto rounded-[14px] bg-ink-3 p-1">
             {TABS.map(t => (
-              <button key={t} role="tab" aria-selected={t === kind} onClick={() => { setKind(t); setResults(null); }}
+              <button key={t} role="tab" aria-selected={t === kind} onClick={() => setKind(t)}
                 className={`h-[38px] flex-1 whitespace-nowrap rounded-[10px] px-2.5 text-[13px] font-semibold ${t === kind ? 'bg-paper text-ink' : 'text-mute'}`}>{TAB_LABEL[t]}</button>
             ))}
           </div>

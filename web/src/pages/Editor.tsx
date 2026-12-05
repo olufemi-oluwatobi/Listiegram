@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { formById, KIND_LABEL } from '../../../shared/forms';
+import { FORMS, defaultStyle, fillYear, formById, KIND_LABEL, titleFor } from '../../../shared/forms';
 import type { List, ListItem } from '../../../shared/types';
 import { Card } from '../components/Card';
 import { CatalogSheet, Thumb } from '../components/CatalogSheet';
@@ -36,6 +36,7 @@ export default function Editor() {
   const [sheet, setSheet] = useState<'catalog' | 'own' | null>(null);
   const [editing, setEditing] = useState<ListItem | null>(null);
   const [playing, setPlaying] = useState<number | null>(null);
+  const [pickTemplate, setPickTemplate] = useState(false);
   const [order, setOrder] = useState<ListItem[]>([]);
   const [dragId, setDragId] = useState<string | null>(null);
   const rows = useRef<HTMLOListElement>(null);
@@ -52,7 +53,7 @@ export default function Editor() {
   const saveTitle = useDebounced(patch);
 
   const data = useMemo(() => (list ? listCard({ ...list, title: title || list.title, subtitle, items: order }) : null), [list, title, subtitle, order]);
-  if (err) return <div className="p-8 text-center text-mute">{err}. <Link to="/" className="underline">Back to forms</Link></div>;
+  if (err) return <div className="p-8 text-center text-mute">{err}. <Link to="/" className="underline">Back home</Link></div>;
   if (!list || !data) return <Spinner />;
   const form = formById(list.form_id);
   const max = Math.min(12, form.max);
@@ -93,7 +94,7 @@ export default function Editor() {
   return (
     <div className="relative min-h-dvh pb-[120px]">
       <header className="sticky top-0 z-20 flex h-[62px] items-center gap-2 bg-ink/90 px-5 backdrop-blur">
-        <button onClick={() => nav('/')} aria-label="Back to forms" className="-ml-3 grid h-11 w-11 place-items-center"><Ic.Back /></button>
+        <button onClick={() => nav('/')} aria-label="Back home" className="-ml-3 grid h-11 w-11 place-items-center"><Ic.Back /></button>
         <span className="flex items-center gap-1.5 text-[12px] text-mute">
           <span className={`h-1.5 w-1.5 rounded-full ${list.status === 'published' ? 'bg-sky' : 'bg-lime'}`} />
           {saving === 'saving' ? 'Saving…' : list.status === 'published' ? 'Shared · changes go live' : 'Draft saved'}
@@ -112,7 +113,12 @@ export default function Editor() {
           <input value={subtitle} maxLength={60} placeholder="small words under it" onChange={e => { setSubtitle(e.target.value); saveTitle({ title, subtitle: e.target.value }); }}
             className="block w-full border-b border-dashed border-line-2 bg-transparent pb-1 font-serif text-[26px] italic outline-none placeholder:text-dim focus:border-paper" />
         </label>
-        <span className="mt-2 block text-[13px] text-mute">by @{list.owner.handle} · {form.category} · {form.name}</span>
+        <div className="mt-2.5 flex items-center justify-between gap-3">
+          <span className="text-[13px] text-mute">by @{list.owner.handle}</span>
+          <button onClick={() => setPickTemplate(true)} className="flex h-9 items-center gap-1.5 rounded-full border border-line-2 px-3 text-[13px] font-semibold">
+            <span className="text-mute">Template</span> {form.name} <Ic.Down />
+          </button>
+        </div>
 
         <div className="noscroll -mx-5 mt-4 flex gap-2 overflow-x-auto px-5 pb-1.5 pt-1">
           {slides.map((s, k) => (
@@ -167,6 +173,7 @@ export default function Editor() {
       </div>
 
       <CatalogSheet list={list} open={sheet !== null} startOwn={sheet === 'own'} onClose={() => setSheet(null)} onChange={l => { setList(l); setOrder(l.items); }} />
+      {pickTemplate && <TemplateSheet list={list} onClose={() => setPickTemplate(false)} onChange={l => { setList(l); setOrder(l.items); setTitle(l.title); setSubtitle(l.subtitle); }} />}
       {editing && <ItemSheet list={list} item={editing} onClose={() => setEditing(null)} onChange={l => { setList(l); setOrder(l.items); }} />}
       {playing !== null && (
         <div className="fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-3">
@@ -176,6 +183,42 @@ export default function Editor() {
         </div>
       )}
     </div>
+  );
+}
+
+/** Switch the list to another template: each one is previewed with this list's own picks. */
+function TemplateSheet({ list, onClose, onChange }: { list: List; onClose: () => void; onChange: (l: List) => void }) {
+  const { toast } = useSession();
+  const [busy, setBusy] = useState<string | null>(null);
+  const n = list.items.length;
+  const options = useMemo(() => FORMS.map(f => ({
+    f, fits: n <= f.max,
+    d: listCard({ ...list, form_id: f.id, title: titleFor(f, n), subtitle: fillYear(f.subtitle), style: { ...defaultStyle(f), shine: list.style.shine } }),
+  })), [list, n]);
+  const choose = async (id: string) => {
+    if (id === list.form_id) { onClose(); return; }
+    setBusy(id);
+    try { onChange(await api<List>(`/lists/${list.id}`, { method: 'PATCH', body: { form_id: id } })); onClose(); }
+    catch (e) { toast(errText(e)); setBusy(null); }
+  };
+  return (
+    <Sheet open onClose={onClose} label="Choose a template" tall>
+      <div className="flex items-center justify-between px-5 pt-2">
+        <h2 className="font-display text-[26px] uppercase">Template</h2>
+        <button onClick={onClose} className="h-11 text-[15px] font-semibold text-butter">Done</button>
+      </div>
+      <p className="px-5 text-[13px] text-mute">Same picks, new look. Your words stay if you changed them.</p>
+      <div className="noscroll grid flex-1 grid-cols-3 gap-2.5 overflow-y-auto px-5 pb-8 pt-4">
+        {options.map(({ f, d, fits }) => (
+          <button key={f.id} onClick={() => choose(f.id)} disabled={!fits || !!busy} aria-pressed={f.id === list.form_id}
+            className="flex flex-col gap-1.5 text-left disabled:opacity-35">
+            <span className={`block overflow-hidden rounded-xl border-2 ${f.id === list.form_id ? 'border-paper' : 'border-transparent'}`}><Card data={d} slide={{ type: 'intro' }} /></span>
+            <span className="text-[12px] font-semibold leading-tight">{busy === f.id ? 'Switching…' : f.name}</span>
+            <span className="text-[10px] text-mute">{fits ? `${f.category} · up to ${f.max}` : `Holds ${f.max}`}</span>
+          </button>
+        ))}
+      </div>
+    </Sheet>
   );
 }
 

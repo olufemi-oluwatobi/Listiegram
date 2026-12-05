@@ -137,6 +137,29 @@ async function main() {
   ok((await a.req(`/api/lists/${l0.id}`, { method: 'DELETE' })).status === 200, 'owner deletes it');
   ok((await b.req(`/api/lists/${copy.id}`)).json.remix_of === null, 'a copy outlives its source');
 
+  console.log('start a list from picks');
+  const all = (await a.req('/api/catalog/search?kind=all&q=a')).json.results;
+  ok(all.some((r: any) => r.kind === 'book') && all.some((r: any) => r.kind === 'place'), 'searching everything mixes books and places', all.map((r: any) => r.kind));
+  const books3 = (await a.req('/api/catalog/search?kind=book&q=tayari')).json.results.slice(0, 3);
+  const S = (await a.req('/api/lists', { body: { items: books3 } })).json;
+  ok(S.form_id === 'top5-books' && S.items.length === 3 && S.items[0].title === books3[0].title, 'picked books become a ranked books list, in pick order', S.form_id);
+  ok(S.title === 'Top 3', 'a "Top 5" template says "Top 3" when three are picked', S.title);
+  const places = (await a.req('/api/catalog/search?kind=place&q=a')).json.results.slice(0, 2);
+  const mixed = (await a.req('/api/lists', { body: { items: [...books3.slice(0, 2), ...places] } })).json;
+  ok(mixed.form_id === 'starter-pack', 'a mix of kinds starts as a starter pack', mixed.form_id);
+  ok((await anon.req('/api/lists', { body: { items: books3 } })).status === 401, 'starting a list needs sign-in');
+  ok((await a.req('/api/lists', { body: { form_id: 'top-3', items: [...books3, ...places] } })).json.code === 'list_full', 'a chosen template that is too small is refused');
+
+  console.log('switching templates');
+  let T = (await a.req(`/api/lists/${S.id}`, { method: 'PATCH', body: { form_id: 'up-next' } })).json;
+  ok(T.form_id === 'up-next' && T.title === 'Up next' && T.style.layout === 'grid' && T.items.length === 3, 'switching brings the new look and words, keeps the picks', T.title);
+  await a.req(`/api/lists/${S.id}`, { method: 'PATCH', body: { title: 'My shelf' } });
+  T = (await a.req(`/api/lists/${S.id}`, { method: 'PATCH', body: { form_id: 'top5-books' } })).json;
+  ok(T.title === 'My shelf' && T.style.ranked === true, 'your own words survive a switch', T.title);
+  ok((await a.req(`/api/lists/${mixed.id}`, { method: 'PATCH', body: { form_id: 'nope' } })).json.code === 'bad_template', 'unknown template refused');
+  const four = (await a.req('/api/lists', { body: { items: [...books3, places[0]] } })).json;
+  ok((await a.req(`/api/lists/${four.id}`, { method: 'PATCH', body: { form_id: 'top-3' } })).json.code === 'list_full', 'cannot switch to a template too small for the picks');
+
   console.log('images');
   ok((await anon.req('/api/img?src=' + encodeURIComponent('https://evil.example/a.jpg'))).json.code === 'bad_host', 'image proxy only fetches catalog hosts');
   ok((await anon.req('/api/media/x%2F..%2Fy.jpg')).status === 404, 'media keys are checked');

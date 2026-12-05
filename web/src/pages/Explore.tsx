@@ -60,7 +60,7 @@ export default function Explore() {
       <h1 className="mb-4 mt-3 font-display text-[42px] uppercase leading-[.95]">Explore<br /><span className="font-serif text-[40px] normal-case italic text-mute">steal a good list.</span></h1>
       <div className="mb-5"><Chips label="Category" value={cat} onChange={setCat} options={(['All', ...CATEGORIES] as const).map(c => ({ id: c, label: c }))} /></div>
       {lists === null ? <Spinner /> : lists.length === 0 ? (
-        <Empty title="Nothing here yet.">Be the first: <Link to="/" className="font-semibold text-paper underline">pick a form</Link> and share it.</Empty>
+        <Empty title="Nothing here yet.">Be the first: <Link to="/" className="font-semibold text-paper underline">start a list</Link> and share it.</Empty>
       ) : (
         <>
           <ListGrid lists={lists} />

@@ -146,7 +146,7 @@ export function BottomNav({ handle }: { handle: string | null }) {
   return (
     <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[480px] px-3 pb-[max(14px,env(safe-area-inset-bottom))]">
       <div className="flex h-[68px] items-center justify-around rounded-[24px] border border-line bg-ink-2/95 backdrop-blur">
-        <NavLink to="/" end aria-label="Forms" className={cls}><Ic.Grid /></NavLink>
+        <NavLink to="/" end aria-label="Home" className={cls}><Ic.Grid /></NavLink>
         <NavLink to="/explore" aria-label="Explore" className={cls}><Ic.Compass /></NavLink>
         <Link to="/" state={{ pick: true }} aria-label="New list" className="foil grid h-14 w-14 place-items-center rounded-[18px] text-ink"><Ic.Plus s={24} /></Link>
         <NavLink to={handle ? `/@${handle}?tab=saved` : '/signin'} aria-label="Saved" className={() => cls({ isActive: location.search.includes('tab=saved') })}><Ic.Bookmark /></NavLink>

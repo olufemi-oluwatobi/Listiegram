@@ -1,6 +1,6 @@
 # Listiegram
 
-**Consume. Curate. Share.** Lists of the best things on the net. Pick a form (Top 5 books, album rotation, films that wrecked you, cities, a year in 12), fill it from the catalog or your own photos, style it, and ship it as a Reel, TikTok, Short, story set, carousel, post, WhatsApp status or a link anyone can copy.
+**Consume. Curate. Share.** Lists of the best things on the net. Search for anything (books, songs, films, places), pick a few, and hit Next, or start from a template (Top 5 books, album rotation, films that wrecked you, cities, a year in 12), fill it from the catalog or your own photos, style it, and ship it as a Reel, TikTok, Short, story set, carousel, post, WhatsApp status or a link anyone can copy.
 
 One Cloudflare Worker serves everything:
 
@@ -12,7 +12,7 @@ One Cloudflare Worker serves everything:
 
 | Part | Where |
 |---|---|
-| Forms, skins, type, layouts, output sizes | `shared/forms.ts` (shared by app and Worker) |
+| Templates (called forms in the code), skins, type, layouts, output sizes | `shared/forms.ts` (shared by app and Worker) |
 | Card renderer: one Canvas 2D painter for the live card, PNGs and every video frame | `web/src/render/draw.ts` |
 | Holo foil: thin-film WebGL2 shader, with a CSS-like gradient fallback | `web/src/render/foil.ts` |
 | Exports: PNG per slide; MP4 (H.264) encoded in the browser with WebCodecs, falling back to MediaRecorder | `web/src/render/export.ts` |
@@ -25,7 +25,7 @@ Videos are made without sound on purpose: people add a licensed track inside Tik
 
 ## Screens
 
-Forms gallery → form preview (skin, shape) → editor (title, items, drag to reorder, notes, photos) → catalog sheet (Books, Music, Film, Places, Food, Other) or add your own (photo + crop) → style (skin, shine, type, layout, what's on the card) → ship it (video, images, link). Plus the public list player with **Copy this list**, profiles (lists, drafts, saved), Explore, sign-in, profile setup, and an admin queue for catalog suggestions.
+Start-a-list search (multi-select, Next) or templates gallery → template preview (skin, shape) → editor (switch template any time) (title, items, drag to reorder, notes, photos) → catalog sheet (Books, Music, Film, Places, Food, Other) or add your own (photo + crop) → style (skin, shine, type, layout, what's on the card) → ship it (video, images, link). Plus the public list player with **Copy this list**, profiles (lists, drafts, saved), Explore, sign-in, profile setup, and an admin queue for catalog suggestions.
 
 ## Run it locally
 

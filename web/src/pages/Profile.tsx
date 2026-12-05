@@ -62,7 +62,7 @@ export default function Profile({ handle }: { handle: string }) {
       <div className="mt-5">
         {shown.length ? <ListGrid lists={shown} drafts={tab === 'drafts'} /> : (
           <Empty title={tab === 'saved' ? 'Nothing saved yet.' : tab === 'drafts' ? 'No drafts.' : p.mine ? 'Your first list goes here.' : 'No lists yet.'}>
-            {p.mine && tab !== 'saved' && <Link to="/" className="font-semibold text-paper underline">Pick a form</Link>}
+            {p.mine && tab !== 'saved' && <Link to="/" className="font-semibold text-paper underline">Start a list</Link>}
             {tab === 'saved' && <Link to="/explore" className="font-semibold text-paper underline">Find lists to save</Link>}
           </Empty>
         )}

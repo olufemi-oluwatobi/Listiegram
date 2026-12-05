@@ -70,7 +70,7 @@ export default function ListPage({ handle }: { handle: string }) {
         ) : list.style.remix ? (
           <button onClick={remix} disabled={busy} className="foil flex h-14 flex-1 items-center justify-center gap-2 rounded-[18px] font-bold text-ink"><Ic.Remix /> {busy ? 'Copying…' : 'Copy this list'}</button>
         ) : (
-          <Link to={`/forms/${list.form_id}`} className="foil flex h-14 flex-1 items-center justify-center gap-2 rounded-[18px] font-bold text-ink">Make my own</Link>
+          <Link to={`/templates/${list.form_id}`} className="foil flex h-14 flex-1 items-center justify-center gap-2 rounded-[18px] font-bold text-ink">Make my own</Link>
         )}
         {!list.mine && <button onClick={save} aria-label={list.saved ? 'Unsave' : 'Save'} aria-pressed={list.saved} className={`grid h-14 w-14 place-items-center rounded-[18px] border ${list.saved ? 'border-butter text-butter' : 'border-line-2'}`}><Ic.Bookmark on={list.saved} /></button>}
         <button onClick={share} aria-label="Share link" className="grid h-14 w-14 place-items-center rounded-[18px] border border-line-2"><Ic.Share /></button>

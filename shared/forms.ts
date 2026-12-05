@@ -72,3 +72,25 @@ export type FormatId = 'story' | 'post' | 'square' | 'og';
 export const SIZES: Record<FormatId, [number, number]> = { story: [1080, 1920], post: [1080, 1350], square: [1080, 1080], og: [1200, 630] };
 
 export const KIND_LABEL: Record<ItemKind, string> = { book: 'Book', music: 'Music', film: 'Film', place: 'Place', food: 'Food', other: 'Other' };
+
+/** The template's big words for a list of n items: "Top 5" becomes "Top 3" when three are picked. */
+export function titleFor(f: Form, n: number): string {
+  const t = fillYear(f.title);
+  return /^top \d+$/i.test(t) && n > 0 ? `Top ${n}` : t;
+}
+
+/** The template a fresh list starts in, from what was picked: the most common kind decides. */
+const START: Record<ItemKind, string[]> = {
+  book: ['top5-books', 'up-next'], music: ['on-repeat', 'desert-island'], film: ['wrecked-me', 'comfort-watch'],
+  place: ['move-here', 'been-there'], food: ['best-bites'], other: ['starter-pack', 'my-year'],
+};
+export function pickTemplate(kinds: ItemKind[]): Form {
+  const n = kinds.length;
+  const tally = new Map<ItemKind, number>();
+  for (const k of kinds) tally.set(k, (tally.get(k) ?? 0) + 1);
+  const top = [...tally.entries()].sort((a, b) => b[1] - a[1])[0];
+  // a mix of kinds (no kind is most of the list) is a starter pack
+  const kind: ItemKind = !top ? 'book' : top[1] * 2 > n || tally.size === 1 ? top[0] : 'other';
+  const fits = [...START[kind], 'starter-pack', 'my-year'].map(formById).find(f => f.max >= n);
+  return fits ?? formById('my-year');
+}
