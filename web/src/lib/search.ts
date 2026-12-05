@@ -15,6 +15,21 @@ function interleave<T>(...lists: T[][]): T[] {
   return out;
 }
 
+const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** How well a result matches what was typed: whole words in the title or creator count most, an exact title more. */
+export function relevance(r: CatalogItem, q: string): number {
+  const words = norm(q).split(' ').filter(Boolean);
+  if (!words.length) return 0;
+  const hay = norm(`${r.title} ${r.creator ?? ''}`).split(' ');
+  let s = 0;
+  for (const w of words) s += hay.includes(w) ? 2 : hay.some(h => h.startsWith(w)) ? 1 : 0;
+  if (norm(r.title) === norm(q) || norm(r.creator ?? '') === norm(q)) s += 3;
+  return s / words.length;
+}
+/** Best matches first; ties keep the sources taking turns. */
+const rank = (xs: CatalogItem[], q: string) => xs.map((x, i) => ({ x, i, s: relevance(x, q) })).sort((a, b) => b.s - a.s || a.i - b.i).map(o => o.x);
+
 export function useCatalogSearch(kind: SearchKind, q: string, enabled = true) {
   const [results, setResults] = useState<CatalogItem[] | null>(null);
   const [sourceDown, setSourceDown] = useState(false);
@@ -32,7 +47,8 @@ export function useCatalogSearch(kind: SearchKind, q: string, enabled = true) {
         if (!on) return;
         const seen = new Set(a.map(keyOf));
         const fresh = (l: CatalogItem[]) => l.filter(x => !seen.has(keyOf(x)));
-        setResults((kind === 'all' ? interleave(a, fresh(m.r).slice(0, 8), fresh(f.r).slice(0, 8)) : [...a, ...fresh(m.r), ...fresh(f.r)]).slice(0, 30));
+        const merged = kind === 'all' ? interleave(a, fresh(m.r).slice(0, 10), fresh(f.r).slice(0, 8)) : [...a, ...fresh(m.r), ...fresh(f.r)];
+        setResults(rank(merged, term).slice(0, 30));
         setSourceDown(!m.ok || !f.ok);
       });
     }, term ? 280 : 0);
