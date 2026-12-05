@@ -13,7 +13,7 @@ const DAY = 86400;
 
 async function getJson(url: string): Promise<any> {
   const res = await fetch(url, { headers: { 'user-agent': UA, accept: 'application/json' }, cf: { cacheTtl: DAY, cacheEverything: true } });
-  if (!res.ok) throw new Error(`${new URL(url).host} ${res.status}`);
+  if (!res.ok) throw new Error(`${new URL(url).host} ${res.status} ${(await res.text().catch(() => '')).slice(0, 120)}`);
   return res.json();
 }
 
@@ -98,21 +98,21 @@ function fixture(kind: ItemKind, q: string): CatalogItem[] {
 
 const LIVE: Partial<Record<ItemKind, (q: string) => Promise<(CatalogItem & { raw: string | null })[]>>> = { book: books, music, film: films, place: places };
 
-export async function searchCatalog(env: Env, kind: ItemKind, q: string, viewerId: string | null): Promise<CatalogItem[]> {
+export async function searchCatalog(env: Env, kind: ItemKind, q: string, viewerId: string | null): Promise<{ results: CatalogItem[]; error: string | null }> {
   const like = q ? `%${q.replace(/[%_]/g, '')}%` : '%';
   // ours first: popular public items, plus the viewer's own
   const ours = (await env.DB.prepare(`SELECT * FROM items WHERE kind = ? AND (public = 1 OR created_by = ?) AND (title LIKE ? OR creator LIKE ?)
      ORDER BY uses DESC, created_at DESC LIMIT ${q ? 6 : 20}`).bind(kind, viewerId ?? '', like, like).all<any>()).results
     .map((r): CatalogItem => ({ id: r.id, kind: r.kind, title: r.title, creator: r.creator, year: r.year, detail: r.detail, image: imageUrl(r.image), source: r.source, source_id: r.source_id }));
-  if (!q) return ours;
-  let theirs: CatalogItem[] = [];
+  if (!q) return { results: ours, error: null };
+  let theirs: CatalogItem[] = [], error: string | null = null;
   if (env.CATALOG_MODE === 'fixture') theirs = fixture(kind, q);
   else {
     const fn = LIVE[kind];
-    if (fn) theirs = await fn(q).then(xs => xs.map(({ raw: _r, ...x }) => x)).catch(e => { console.error('catalog', kind, String(e)); return []; });
+    if (fn) theirs = await fn(q).then(xs => xs.map(({ raw: _r, ...x }) => x)).catch(e => { error = String(e instanceof Error ? e.message : e).slice(0, 200); console.error('catalog', kind, error); return []; });
   }
   const have = new Set(ours.map(o => `${o.source}|${o.source_id}`));
-  return [...ours, ...theirs.filter(t => !have.has(`${t.source}|${t.source_id}`))].slice(0, 24);
+  return { results: [...ours, ...theirs.filter(t => !have.has(`${t.source}|${t.source_id}`))].slice(0, 24), error };
 }
 
 /** The original source URL for a search result's image, rebuilt from the proxied form, so we store the real one. */

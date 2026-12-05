@@ -33,7 +33,7 @@ const ownUpload = async (db: D1Database, key: unknown, userId: string) => {
 lists.get('/catalog/search', async c => {
   const kind = kindOf(c.req.query('kind'));
   const q = (c.req.query('q') ?? '').trim().slice(0, 80);
-  return c.json({ results: await searchCatalog(c.env, kind, q, c.get('viewer')?.id ?? null) });
+  return c.json(await searchCatalog(c.env, kind, q, c.get('viewer')?.id ?? null));
 });
 
 // ---------- lists ----------
