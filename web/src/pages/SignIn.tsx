@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, ApiFail, errText } from '../lib/api';
 import { useSession } from '../lib/session';
-import { Button, Ic } from '../ui';
+import { Button, Headline, Ic } from '../ui';
 
 const RESEND_WAIT = 60;
 
@@ -58,7 +58,7 @@ export default function SignIn() {
         <p className="font-serif text-[30px] italic">listiegram</p>
         {step === 'email' ? (
           <>
-            <h1 className="mt-6 font-display text-[44px] uppercase leading-[.95]">Make a list<br /><span className="font-serif text-[40px] normal-case italic text-mute">people will copy.</span></h1>
+            <Headline size={52} className="mt-6" />
             <form onSubmit={e => { e.preventDefault(); void send(); }} className="mt-8 space-y-3">
               <label className="block"><span className="sr-only">Email</span>
                 <input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@email.com" className="field h-14 rounded-2xl text-[16px]" /></label>

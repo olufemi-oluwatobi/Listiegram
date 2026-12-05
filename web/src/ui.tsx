@@ -42,6 +42,18 @@ export function Wordmark({ size = 26 }: { size?: number }) {
   );
 }
 
+/** The headline: Consume. Curate. Share. — the last word in foil. */
+export function Headline({ size = 46, sub = true, className = '' }: { size?: number; sub?: boolean; className?: string }) {
+  return (
+    <div className={className}>
+      <h1 className="font-display uppercase leading-[.9] tracking-[.3px]" style={{ fontSize: size }}>
+        Consume.<br />Curate.<br /><span className="foil bg-clip-text text-transparent">Share.</span>
+      </h1>
+      {sub && <p className="mt-2 font-serif italic leading-tight text-mute" style={{ fontSize: Math.round(size * 0.56) }}>lists of the best things on the net.</p>}
+    </div>
+  );
+}
+
 type Tone = 'paper' | 'foil' | 'ghost' | 'dark';
 export function Button({ tone = 'paper', className = '', children, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: Tone }) {
   const t = { paper: 'bg-paper text-ink', foil: 'foil text-ink', ghost: 'border border-line-2 bg-transparent text-paper', dark: 'border border-line-2 bg-ink-2 text-paper' }[tone];

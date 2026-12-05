@@ -6,7 +6,7 @@ import { Card } from '../components/Card';
 import { api } from '../lib/api';
 import { sampleCard } from '../lib/card';
 import { useSession } from '../lib/session';
-import { Avatar, Chips, Ic, Wordmark } from '../ui';
+import { Avatar, Chips, Headline, Ic, Wordmark } from '../ui';
 import { summaryCard } from './Explore';
 
 export default function Forms() {
@@ -41,9 +41,7 @@ export default function Forms() {
       </header>
 
       <div className="px-5">
-        <h1 className="mb-4 mt-3 font-display text-[42px] uppercase leading-[.95] tracking-[.3px]">
-          Make a list<br /><span className="font-serif text-[40px] normal-case italic text-mute">people will copy.</span>
-        </h1>
+        <Headline className="mb-5 mt-3" />
 
         <label className="flex h-12 items-center gap-2.5 rounded-[14px] border border-line bg-[#1a1824] px-3.5 text-mute focus-within:border-mute">
           <Ic.Search />

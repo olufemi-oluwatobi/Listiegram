@@ -30,6 +30,7 @@ export function codeEmail(code: string, minutes: number, appUrl: string) {
     <tr>${strip}</tr>
     <tr><td colspan="5" style="padding:30px 32px 6px;text-align:center;">
       <div style="font:italic 400 30px/1 ${SERIF};color:${PAPER};letter-spacing:-.5px;">listiegram</div>
+      <div style="margin-top:10px;font:400 13px/1 ${DISPLAY};color:#a7a3b5;letter-spacing:2px;text-transform:uppercase;">Consume. Curate. Share.</div>
     </td></tr>
     <tr><td colspan="5" style="padding:22px 32px 4px;text-align:center;">
       <div style="font:400 34px/1 ${DISPLAY};color:${PAPER};text-transform:uppercase;letter-spacing:.5px;">Your code</div>
@@ -49,7 +50,7 @@ export function codeEmail(code: string, minutes: number, appUrl: string) {
   </table>
 </td></tr></table>
 </body></html>`;
-  const text = `listiegram\n\nYour sign-in code: ${code}\n\nIt works once and expires in ${minutes} minutes. Never share it.\n\nDidn't ask for this? You can ignore this email.\n\n${appUrl}`;
+  const text = `listiegram · Consume. Curate. Share.\n\nYour sign-in code: ${code}\n\nIt works once and expires in ${minutes} minutes. Never share it.\n\nDidn't ask for this? You can ignore this email.\n\n${appUrl}`;
   return { subject: `${code} is your Listiegram code`, html, text };
 }
 

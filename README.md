@@ -1,6 +1,6 @@
 # Listiegram
 
-Make a list people will copy. Pick a form (Top 5 books, album rotation, films that wrecked you, cities, a year in 12), fill it from the catalog or your own photos, style it, and ship it as a Reel, TikTok, Short, story set, carousel, post, WhatsApp status or a link anyone can copy.
+**Consume. Curate. Share.** Lists of the best things on the net. Pick a form (Top 5 books, album rotation, films that wrecked you, cities, a year in 12), fill it from the catalog or your own photos, style it, and ship it as a Reel, TikTok, Short, story set, carousel, post, WhatsApp status or a link anyone can copy.
 
 One Cloudflare Worker serves everything:
 

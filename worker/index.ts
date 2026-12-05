@@ -42,7 +42,7 @@ const sharePage = async (c: Context<AppEnv>) => {
       const u = await c.env.DB.prepare('SELECT name, handle, bio FROM users WHERE handle = ?').bind(handle).first<any>();
       if (!u) return page;
       title = `${u.name ?? '@' + u.handle} (@${u.handle}) · Listiegram`;
-      desc = u.bio ?? `Lists by @${u.handle} on Listiegram.`;
+      desc = u.bio ?? `Lists by @${u.handle} on Listiegram. Consume. Curate. Share.`;
     }
     const tags = [
       ['og:title', title], ['og:description', desc], ['og:type', 'website'], ['og:url', c.req.url], ['og:site_name', 'Listiegram'],
