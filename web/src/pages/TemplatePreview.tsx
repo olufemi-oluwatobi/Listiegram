@@ -12,7 +12,7 @@ import { Button, Ic, Seg, TopBar } from '../ui';
 export default function TemplatePreview() {
   const { id } = useParams();
   const nav = useNavigate();
-  const { me, toast } = useSession();
+  const { toast, ensureUser } = useSession();
   const form = FORMS.find(f => f.id === id);
   const [skin, setSkin] = useState<SkinId>(form?.skin ?? 'holo');
   const [format, setFormat] = useState<FormatId>('story');
@@ -24,10 +24,10 @@ export default function TemplatePreview() {
   const cur = slides[Math.min(slide, slides.length - 1)]!;
 
   const use = async () => {
-    if (!me) { nav(`/signin?next=${encodeURIComponent(`/templates/${form.id}`)}`); return; }
-    if (!me.handle) { nav(`/setup?next=${encodeURIComponent(`/templates/${form.id}`)}`); return; }
     setBusy(true);
     try {
+      const u = await ensureUser();
+      if (!u.guest && !u.handle) { nav(`/setup?next=${encodeURIComponent(`/templates/${form.id}`)}`); return; }
       const l = await api<List>('/lists', { body: { form_id: form.id, style: { skin } } });
       nav(`/edit/${l.id}`, { replace: false });
     } catch (e) { toast(errText(e)); setBusy(false); }

@@ -23,7 +23,7 @@ export async function startList(items: CatalogItem[]): Promise<List> {
 }
 
 export default function Home() {
-  const { me, toast } = useSession();
+  const { me, toast, ensureUser } = useSession();
   const nav = useNavigate();
   const loc = useLocation();
   const [q, setQ] = useState('');
@@ -38,9 +38,9 @@ export default function Home() {
 
   useEffect(() => { sessionStorage.setItem(TRAY, JSON.stringify(picked)); }, [picked]);
   useEffect(() => {
-    if (!me?.handle) return;
-    api<{ drafts: ListCard[] }>(`/people/${me.handle}`).then(r => setDrafts(r.drafts.slice(0, 8))).catch(() => {});
-  }, [me?.handle]);
+    if (!me) return;
+    api<{ drafts: ListCard[] }>('/me/drafts').then(r => setDrafts(r.drafts.slice(0, 8))).catch(() => {});
+  }, [me?.id]);
   // the + in the bottom bar lands here, ready to type
   useEffect(() => { if ((loc.state as { pick?: boolean } | null)?.pick) { window.scrollTo({ top: 0, behavior: 'smooth' }); searchRef.current?.focus(); } }, [loc.key]);   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -53,9 +53,13 @@ export default function Home() {
   };
   const next = async () => {
     if (!picked.length || busy) return;
-    if (!me || !me.handle) { savePicked(picked); nav(me ? '/setup?next=/start' : '/signin?next=/start'); return; }
     setBusy(true);
-    try { const l = await startList(picked); setPicked([]); nav(`/edit/${l.id}`); }
+    try {
+      // no sign-up to make a list: a guest account is made if needed (sign-up comes when exporting)
+      const u = await ensureUser();
+      if (!u.guest && !u.handle) { savePicked(picked); setPicked([]); nav('/setup?next=/start'); return; }
+      const l = await startList(picked); setPicked([]); nav(`/edit/${l.id}`);
+    }
     catch (e) { toast(errText(e)); setBusy(false); }
   };
   const template = picked.length ? pickTemplate(picked.map(p => p.kind)) : null;
@@ -69,7 +73,7 @@ export default function Home() {
     <div className={picked.length ? 'pb-[200px]' : 'pb-[120px]'}>
       <header className="flex items-center justify-between px-5 pb-1 pt-[max(18px,env(safe-area-inset-top))]">
         <Wordmark />
-        {me ? <Link to={me.handle ? `/@${me.handle}` : '/setup'} aria-label="Your profile"><Avatar user={me} /></Link>
+        {me && !me.guest ? <Link to={me.handle ? `/@${me.handle}` : '/setup'} aria-label="Your profile"><Avatar user={me} /></Link>
           : <Link to="/signin" className="flex h-10 items-center rounded-full border border-line-2 px-4 text-[14px] font-semibold">Sign in</Link>}
       </header>
 

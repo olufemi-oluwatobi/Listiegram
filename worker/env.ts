@@ -14,5 +14,5 @@ export interface Env {
   RESEND_API_KEY?: string;
 }
 
-export interface Viewer { id: string; email: string; role: 'user' | 'admin'; handle: string | null }
+export interface Viewer { id: string; email: string; role: 'user' | 'admin'; handle: string | null; guest: number }
 export type AppEnv = { Bindings: Env; Variables: { viewer: Viewer | null } };

@@ -18,13 +18,14 @@ const Setup = lazy(() => import('./pages/Setup'));
 const Admin = lazy(() => import('./pages/Admin'));
 
 /** Pages that need you signed in (and with a handle) send you through sign-in and back. */
-export function Gate({ children }: { children: ReactNode }) {
+export function Gate({ children, members = false }: { children: ReactNode; members?: boolean }) {
   const { me, loading } = useSession();
   const loc = useLocation();
   if (loading) return <Spinner />;
   const next = encodeURIComponent(loc.pathname + loc.search);
-  if (!me) return <Navigate to={`/signin?next=${next}`} replace />;
-  if (!me.handle) return <Navigate to={`/setup?next=${next}`} replace />;
+  // guests can make and edit lists; members-only pages (admin) need a real account
+  if (!me || (members && me.guest)) return <Navigate to={`/signin?next=${next}`} replace />;
+  if (!me.guest && !me.handle) return <Navigate to={`/setup?next=${next}`} replace />;
   return <>{children}</>;
 }
 
@@ -83,7 +84,7 @@ function Shell() {
           <Route path="/edit/:id/share" element={<Gate><Ship /></Gate>} />
           <Route path="/signin" element={<SignIn />} />
           <Route path="/setup" element={<Setup />} />
-          <Route path="/admin" element={<Gate><Admin /></Gate>} />
+          <Route path="/admin" element={<Gate members><Admin /></Gate>} />
           <Route path="/:at" element={<At />} />
           <Route path="/:at/:slug" element={<At list />} />
           <Route path="*" element={<NotFound />} />

@@ -97,7 +97,7 @@ export default function Editor() {
         <button onClick={() => nav('/')} aria-label="Back home" className="-ml-3 grid h-11 w-11 place-items-center"><Ic.Back /></button>
         <span className="flex items-center gap-1.5 text-[12px] text-mute">
           <span className={`h-1.5 w-1.5 rounded-full ${list.status === 'published' ? 'bg-sky' : 'bg-lime'}`} />
-          {saving === 'saving' ? 'Saving…' : list.status === 'published' ? 'Shared · changes go live' : 'Draft saved'}
+          {saving === 'saving' ? 'Saving…' : list.status === 'published' ? 'Shared · changes go live' : list.owner.handle ? 'Draft saved' : 'Draft saved · sign up when you export'}
         </span>
         <button onClick={() => setPlaying(0)} className="ml-auto flex h-9 items-center gap-1.5 rounded-full border border-line-2 px-3.5 text-[13px] font-semibold"><Ic.Play /> Play</button>
       </header>
@@ -114,7 +114,7 @@ export default function Editor() {
             className="block w-full border-b border-dashed border-line-2 bg-transparent pb-1 font-serif text-[26px] italic outline-none placeholder:text-dim focus:border-paper" />
         </label>
         <div className="mt-2.5 flex items-center justify-between gap-3">
-          <span className="text-[13px] text-mute">by @{list.owner.handle}</span>
+          <span className="text-[13px] text-mute">{list.owner.handle ? `by @${list.owner.handle}` : 'by you'}</span>
           <button onClick={() => setPickTemplate(true)} className="flex h-9 items-center gap-1.5 rounded-full border border-line-2 px-3 text-[13px] font-semibold">
             <span className="text-mute">Template</span> {form.name} <Ic.Down />
           </button>

@@ -6,7 +6,7 @@ import { IMAGE_HOSTS } from '../lib/catalog';
 
 export const media = new Hono<AppEnv>();
 
-const MAX_BYTES = 8 * 1024 * 1024, MAX_PER_DAY = 300;
+const MAX_BYTES = 8 * 1024 * 1024, MAX_PER_DAY = 300, GUEST_PER_DAY = 40;
 const TYPES: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 const YEAR = 'public, max-age=31536000, immutable';
 
@@ -22,7 +22,7 @@ function sniff(b: Uint8Array): string | null {
 media.post('/uploads', async c => {
   const v = requireUser(c);
   const n = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM uploads WHERE user_id = ? AND created_at > ?').bind(v.id, now() - 86_400_000).first<{ n: number }>();
-  if ((n?.n ?? 0) >= MAX_PER_DAY) throw new HttpError(429, 'That is a lot of photos for one day. Try again tomorrow', 'too_many_uploads');
+  if ((n?.n ?? 0) >= (v.guest ? GUEST_PER_DAY : MAX_PER_DAY)) throw new HttpError(429, 'That is a lot of photos for one day. Try again tomorrow', 'too_many_uploads');
   const buf = new Uint8Array(await c.req.arrayBuffer());
   if (!buf.length) throw bad('The photo is empty', 'bad_upload');
   if (buf.length > MAX_BYTES) throw bad('Photos can be up to 8 MB', 'too_big');

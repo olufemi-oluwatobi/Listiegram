@@ -5,9 +5,10 @@ import { DurableObject } from 'cloudflare:workers';
 import type { Env } from '../env';
 import { Mutex } from './mutex';
 import M0001 from '../../migrations/0001_init.sql';
+import M0002 from '../../migrations/0002_guests.sql';
 
 /** Add new migration files here, in order (and keep them in migrations/ for wrangler). */
-const MIGRATIONS: [string, string][] = [['0001_init.sql', M0001]];
+const MIGRATIONS: [string, string][] = [['0001_init.sql', M0001], ['0002_guests.sql', M0002]];
 
 /** Splits a SQL file into statements on `;`, skipping `--` comments; quoted text is left alone. */
 export function statements(sql: string): string[] {

@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono';
 import type { AppEnv } from '../env';
 import type { CatalogItem } from '../../shared/types';
 import { FORMS, defaultStyle, fillYear, formById, pickTemplate, titleFor, type ItemKind } from '../../shared/forms';
-import { requireAdmin, requireUser } from '../lib/auth';
+import { requireAdmin, requireMember, requireUser } from '../lib/auth';
 import { bad, forbidden, newId, notFound, now, text } from '../lib/util';
 import { cards, cleanStyle, freeSlug, listRow, loadList, loadListBySlug, MAX_ITEMS } from '../lib/lists';
 import { IMAGE_HOSTS, rawImage, searchCatalog } from '../lib/catalog';
@@ -61,7 +61,7 @@ lists.get('/catalog/search', async c => {
 /** A new list: from a template ({ form_id }), or from picked items ({ items }), which also choose the template. */
 lists.post('/lists', async c => {
   const v = requireUser(c);
-  if (!v.handle) throw bad('Pick a handle first', 'no_handle');
+  if (!v.handle && !v.guest) throw bad('Pick a handle first', 'no_handle');
   const b = await body<{ form_id?: string; style?: Record<string, unknown>; items?: CatalogItem[] }>(c);
   const db = c.env.DB;
   const drafts = await db.prepare(`SELECT COUNT(*) AS n FROM lists WHERE user_id = ? AND status = 'draft'`).bind(v.id).first<{ n: number }>();
@@ -193,7 +193,9 @@ lists.put('/lists/:id/order', async c => {
 });
 
 lists.post('/lists/:id/publish', async c => {
+  requireMember(c, 'Sign up to share your list');
   const { v, r } = await owned(c, c.req.param('id'));
+  if (!v.handle) throw bad('Pick a handle first', 'no_handle');
   const b = await body(c);
   const db = c.env.DB, t = now();
   const n = (await db.prepare('SELECT COUNT(*) AS n FROM list_items WHERE list_id = ?').bind(r.id).first<{ n: number }>())?.n ?? 0;
@@ -213,7 +215,7 @@ lists.post('/lists/:id/unpublish', async c => {
 /** Copy a list into a new draft of your own: same form, style and items. */
 lists.post('/lists/:id/remix', async c => {
   const v = requireUser(c);
-  if (!v.handle) throw bad('Pick a handle first', 'no_handle');
+  if (!v.handle && !v.guest) throw bad('Pick a handle first', 'no_handle');
   const src = await loadList(c.env.DB, c.req.param('id'), v.id);
   if (!src.style.remix && !src.mine) throw forbidden('This list is not open for copying', 'no_remix');
   const db = c.env.DB, id = newId('l_'), t = now();
@@ -228,7 +230,7 @@ lists.post('/lists/:id/remix', async c => {
 });
 
 lists.post('/lists/:id/save', async c => {
-  const v = requireUser(c);
+  const v = requireMember(c, 'Sign up to save lists');
   const l = await loadList(c.env.DB, c.req.param('id'), v.id);
   const r = await c.env.DB.prepare('INSERT OR IGNORE INTO saves (user_id, list_id, created_at) VALUES (?, ?, ?)').bind(v.id, l.id, now()).run();
   if (r.meta.changes) await c.env.DB.prepare('UPDATE lists SET saves = saves + 1 WHERE id = ?').bind(l.id).run();

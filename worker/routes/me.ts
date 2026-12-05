@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { AppEnv } from '../env';
 import type { Me } from '../../shared/types';
-import { finishSignIn, requireUser, signOut, startSignIn } from '../lib/auth';
+import { finishSignIn, requireMember, requireUser, signOut, startGuest, startSignIn } from '../lib/auth';
 import { bad, notFound, text } from '../lib/util';
 import { cards, userLite } from '../lib/lists';
 
@@ -24,13 +24,16 @@ me.post('/auth/verify', async c => {
   return c.json({ ok: true, is_new: r.is_new });
 });
 
+/** Making a list before signing up: a guest account, upgraded when they sign up to export. */
+me.post('/auth/guest', async c => { const v = await startGuest(c); return c.json({ ok: true, guest: !!v.guest }); });
+
 me.post('/auth/signout', async c => { await signOut(c); return c.json({ ok: true }); });
 
 me.get('/me', async c => {
   const v = requireUser(c);
   const u = await c.env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(v.id).first<any>();
   if (!u) throw notFound();
-  const out: Me = { ...userLite({ user_id: u.id, handle: u.handle, name: u.name, avatar_key: u.avatar_key }), email: u.email, role: u.role, bio: u.bio };
+  const out: Me = { ...userLite({ user_id: u.id, handle: u.handle, name: u.name, avatar_key: u.avatar_key }), email: u.guest ? '' : u.email, role: u.role, bio: u.bio, guest: !!u.guest };
   return c.json(out);
 });
 
@@ -43,7 +46,7 @@ me.get('/handles/:h', async c => {
 });
 
 me.put('/me', async c => {
-  const v = requireUser(c);
+  const v = requireMember(c, 'Sign up to pick a handle');
   const b = await c.req.json<Record<string, unknown>>().catch(() => ({} as Record<string, unknown>));
   const cur = await c.env.DB.prepare('SELECT handle, name, bio, avatar_key FROM users WHERE id = ?').bind(v.id).first<any>();
   let handle = cur.handle as string | null;
@@ -69,6 +72,12 @@ me.put('/me', async c => {
   if (!handle) throw bad('Pick a handle', 'bad_handle');
   await c.env.DB.prepare('UPDATE users SET handle = ?, name = ?, bio = ?, avatar_key = ? WHERE id = ?').bind(handle, name, bio, avatar, v.id).run();
   return c.json({ ok: true });
+});
+
+/** Your drafts (guests too), newest first. */
+me.get('/me/drafts', async c => {
+  const v = requireUser(c);
+  return c.json({ drafts: await cards(c.env.DB, `l.user_id = ? AND l.status = 'draft' ORDER BY l.updated_at DESC`, [v.id], 30) });
 });
 
 /** A person's page: their published lists, and their drafts too when it's them. */

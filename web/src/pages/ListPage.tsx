@@ -12,7 +12,7 @@ export default function ListPage({ handle }: { handle: string }) {
   const { slug } = useParams();
   const [sp] = useSearchParams();
   const nav = useNavigate();
-  const { me, toast } = useSession();
+  const { me, toast, ensureUser } = useSession();
   const [list, setList] = useState<List | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -23,7 +23,7 @@ export default function ListPage({ handle }: { handle: string }) {
   }, [handle, slug]);
   const data = useMemo(() => (list ? listCard(list) : null), [list]);
   // a remix link (?copy=1) goes straight to copying once you're signed in
-  useEffect(() => { if (list && sp.get('copy') === '1' && me?.handle && !list.mine) void remix(); }, [list?.id, me?.handle]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (list && sp.get('copy') === '1' && !list.mine) void remix(); }, [list?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   if (err) return (
     <div className="grid min-h-dvh place-items-center px-6 text-center">
@@ -34,14 +34,14 @@ export default function ListPage({ handle }: { handle: string }) {
 
   async function remix() {
     if (!list) return;
-    if (!me) { nav(`/signin?next=${encodeURIComponent(`/@${handle}/${slug}?copy=1`)}`); return; }
-    if (!me.handle) { nav(`/setup?next=${encodeURIComponent(`/@${handle}/${slug}?copy=1`)}`); return; }
     setBusy(true);
-    try { const l = await api<List>(`/lists/${list.id}/remix`, { body: {} }); toast('Your copy is ready. Make it yours'); nav(`/edit/${l.id}`); }
+    try {
+      const u = await ensureUser();
+      if (!u.guest && !u.handle) { nav(`/setup?next=${encodeURIComponent(`/@${handle}/${slug}?copy=1`)}`); return; } const l = await api<List>(`/lists/${list.id}/remix`, { body: {} }); toast('Your copy is ready. Make it yours'); nav(`/edit/${l.id}`); }
     catch (e) { toast(errText(e)); setBusy(false); }
   }
   const save = async () => {
-    if (!me) { nav(`/signin?next=${encodeURIComponent(location.pathname)}`); return; }
+    if (!me || me.guest) { nav(`/signin?next=${encodeURIComponent(location.pathname)}`); return; }
     try {
       const r = await api<{ saved: boolean; saves: number }>(`/lists/${list.id}/save`, { method: list.saved ? 'DELETE' : 'POST', body: {} });
       setList({ ...list, saved: r.saved, saves: r.saves });

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { SIZES, type FormatId } from '../../../shared/forms';
 import type { List } from '../../../shared/types';
 import { Card } from '../components/Card';
@@ -29,7 +29,8 @@ const PACES = [3, 4, 5, 7];
 
 export default function Ship() {
   const { id } = useParams();
-  const { toast } = useSession();
+  const { me, toast } = useSession();
+  const nav = useNavigate();
   const { list, setList, err } = useList(id);
   const [fid, setFid] = useState('reel');
   const [pace, setPace] = useState(4);
@@ -188,7 +189,13 @@ export default function Ship() {
       </div>
 
       <div className="flex-none bg-ink-2 px-5 pb-[max(24px,env(safe-area-inset-bottom))] pt-2.5">
-        {busy === 'video' ? (
+        {me?.guest ? (
+          <div className="flex flex-col gap-2">
+            <button onClick={() => nav(`/signin?next=${encodeURIComponent(`/edit/${list.id}/share`)}`)}
+              className="foil flex h-14 w-full items-center justify-center gap-2 rounded-[18px] text-[16px] font-bold text-ink">Sign up to export <Ic.Arrow /></button>
+            <span className="text-center text-[12px] text-mute">Free, with just your email. Your list comes with you, and your @handle goes on it.</span>
+          </div>
+        ) : busy === 'video' ? (
           <div className="flex h-14 items-center gap-3">
             <div className="relative h-14 flex-1 overflow-hidden rounded-[18px] bg-ink-3">
               <div className="foil absolute inset-y-0 left-0 transition-[width]" style={{ width: `${Math.round(progress * 100)}%` }} />

@@ -3,7 +3,7 @@ import type { ItemKind, Style } from './forms';
 export interface ApiError { error: string; code: string }
 
 export interface UserLite { id: string; handle: string | null; name: string | null; avatar: string | null }
-export interface Me extends UserLite { email: string; role: 'user' | 'admin'; bio: string | null }
+export interface Me extends UserLite { email: string; role: 'user' | 'admin'; bio: string | null; guest: boolean }
 
 /** A thing in the catalog (a book, album, film, place …) or one a person added themselves. */
 export interface CatalogItem {

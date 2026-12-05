@@ -35,7 +35,7 @@ export default function Setup() {
   }, [handle, me?.handle]);
 
   if (loading) return <Spinner />;
-  if (!me) return <Navigate to={`/signin?next=${encodeURIComponent('/setup')}`} replace />;
+  if (!me || me.guest) return <Navigate to={`/signin?next=${encodeURIComponent('/setup' + location.search)}`} replace />;
 
   const save = async () => {
     setBusy(true);
@@ -78,7 +78,7 @@ export default function Setup() {
         <label className="flex flex-col gap-1.5"><span className="flex justify-between text-[12px] font-semibold text-mute"><span>Bio</span><span>{bio.length}/160</span></span>
           <textarea value={bio} maxLength={160} rows={2} onChange={e => setBio(e.target.value)} placeholder="Reads too much. Ranks everything."
             className="rounded-xl border border-line-2 bg-ink-2 px-4 py-3 text-[15px] outline-none placeholder:text-dim focus:border-paper" /></label>
-        <Button onClick={save} disabled={busy || !check?.ok} className="mt-auto w-full">{busy ? 'Saving…' : editing ? 'Save' : 'Start making lists'}</Button>
+        <Button onClick={save} disabled={busy || !check?.ok} className="mt-auto w-full">{busy ? 'Saving…' : editing ? 'Save' : next.includes('/share') ? 'Continue to export' : 'Start making lists'}</Button>
       </div>
       <Sheet open={!!file} onClose={() => setFile(null)} label="Crop your photo">
         {file && <div className="pb-6 pt-2"><Crop file={file} aspects={[{ id: 'sq', label: 'Square', w: 1, h: 1 }]} maxSide={600} onCancel={() => setFile(null)} onDone={b => void pickAvatar(b)} /></div>}

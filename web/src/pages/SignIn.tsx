@@ -20,7 +20,7 @@ export default function SignIn() {
   const codeRef = useRef<HTMLInputElement>(null);
   const next = sp.get('next') ?? sessionStorage.getItem('lg_next') ?? '/';
 
-  useEffect(() => { if (me && !busy) nav(me.handle ? next : `/setup?next=${encodeURIComponent(next)}`, { replace: true }); }, [me]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (me && !me.guest && !busy) nav(me.handle ? next : `/setup?next=${encodeURIComponent(next)}`, { replace: true }); }, [me]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (step === 'code') codeRef.current?.focus(); }, [step]);
   useEffect(() => { if (wait <= 0) return; const t = setTimeout(() => setWait(w => w - 1), 1000); return () => clearTimeout(t); }, [wait]);
 
@@ -58,13 +58,15 @@ export default function SignIn() {
         <p className="font-serif text-[30px] italic">listiegram</p>
         {step === 'email' ? (
           <>
-            <Headline size={52} className="mt-6" />
+            {me?.guest
+              ? <h1 className="mt-6 font-display text-[44px] uppercase leading-[.95]">Your list<br />is ready.<br /><span className="font-serif text-[36px] normal-case italic text-mute">sign up to export it.</span></h1>
+              : <Headline size={52} className="mt-6" />}
             <form onSubmit={e => { e.preventDefault(); void send(); }} className="mt-8 space-y-3">
               <label className="block"><span className="sr-only">Email</span>
                 <input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@email.com" className="field h-14 rounded-2xl text-[16px]" /></label>
               <Button className="w-full" disabled={busy}>{busy ? 'One moment…' : 'Email me a code'}</Button>
               {err && <p role="alert" className="text-[14px] text-bad">{err}</p>}
-              <p className="text-[12px] text-mute">No password. We email you a 6-digit code each time.</p>
+              <p className="text-[12px] text-mute">No password. We email you a 6-digit code each time.{me?.guest ? ' Your drafts come with you.' : ''}</p>
             </form>
           </>
         ) : (

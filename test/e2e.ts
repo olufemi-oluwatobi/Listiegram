@@ -160,6 +160,49 @@ async function main() {
   const four = (await a.req('/api/lists', { body: { items: [...books3, places[0]] } })).json;
   ok((await a.req(`/api/lists/${four.id}`, { method: 'PATCH', body: { form_id: 'top-3' } })).json.code === 'list_full', 'cannot switch to a template too small for the picks');
 
+  console.log('guests: make first, sign up to export');
+  const g = new Client();
+  ok((await g.req('/api/me')).status === 401, 'a visitor starts signed out');
+  ok((await g.req('/api/auth/guest', { body: {} })).json.guest === true, 'starting a list makes a guest');
+  const gm = (await g.req('/api/me')).json;
+  ok(gm.guest === true && gm.handle === null && gm.email === '', 'a guest has no handle or email');
+  const G = (await g.req('/api/lists', { body: { items: books3 } })).json;
+  ok(G.id && G.items.length === 3 && G.owner.handle === null, 'a guest can make a list');
+  const gup = (await g.req('/api/uploads', { raw: JPEG })).json;
+  ok(!!gup.key, 'a guest can add a photo');
+  ok((await g.req(`/api/lists/${G.id}`, { method: 'PATCH', body: { title: 'Guest picks' } })).json.title === 'Guest picks', 'a guest can edit');
+  ok((await g.req(`/api/lists/${G.id}/publish`, { body: {} })).json.code === 'guest', 'publishing needs sign-up');
+  ok((await g.req(`/api/lists/${S.id}/save`, { body: {} })).json.code === 'guest', 'saving needs sign-up');
+  ok((await g.req('/api/me', { method: 'PUT', body: { handle: 'guesty' } })).json.code === 'guest', 'a handle needs sign-up');
+  ok((await anon.req(`/api/lists/${G.id}`)).status === 404, 'a guest draft is private');
+  const gd = (await g.req('/api/me/drafts')).json.drafts;
+  ok(gd.length === 1 && gd[0].id === G.id, 'a guest sees their drafts');
+  const before = (await g.req('/api/auth/guest', { body: {} })).json;
+  ok((await g.req('/api/me')).json.id === gm.id && before.guest, 'asking again keeps the same guest');
+
+  const signed = await g.signIn(`gina+${stamp}@listie.test`);
+  ok(signed.is_new === true, 'signing up from a guest session is a new account');
+  const gm2 = (await g.req('/api/me')).json;
+  ok(gm2.id === gm.id && gm2.guest === false && gm2.email.startsWith('gina+'), 'the guest becomes the account');
+  ok((await g.req(`/api/lists/${G.id}`)).json.title === 'Guest picks', 'the list comes along');
+  await g.req('/api/me', { method: 'PUT', body: { handle: `gina_${stamp}` } });
+  ok((await g.req(`/api/lists/${G.id}/publish`, { body: {} })).json.status === 'published', 'after sign-up, exporting and sharing work');
+
+  const h = new Client();
+  await h.req('/api/auth/guest', { body: {} });
+  const H1 = (await h.req('/api/lists', { body: { items: books3 } })).json;
+  const hUp = (await h.req('/api/uploads', { raw: JPEG })).json;
+  const guestId = (await h.req('/api/me')).json.id;
+  const AX = (await a.req('/api/lists', { body: { items: books3 } })).json;   // the account already has a list at the same address
+  const back = await h.signIn(`ada+${stamp}@listie.test`);
+  ok(back.is_new === false, 'a guest can sign in to an existing account');
+  const am = (await h.req('/api/me')).json;
+  ok(am.handle === ha && am.id !== guestId, 'and is that account');
+  const moved = (await h.req(`/api/lists/${H1.id}`)).json;
+  ok(moved.mine && moved.owner.handle === ha, 'the guest draft moves into the account');
+  ok(H1.slug === AX.slug && moved.slug !== AX.slug, 'without clashing with a list already at that address', [H1.slug, AX.slug, moved.slug]);
+  ok((await h.req(`/api/lists/${H1.id}/items/${moved.items[0].id}`, { method: 'PATCH', body: { upload_key: hUp.key } })).status === 200, 'the guest photos move too');
+
   console.log('images');
   ok((await anon.req('/api/img?src=' + encodeURIComponent('https://evil.example/a.jpg'))).json.code === 'bad_host', 'image proxy only fetches catalog hosts');
   ok((await anon.req('/api/media/x%2F..%2Fy.jpg')).status === 404, 'media keys are checked');
