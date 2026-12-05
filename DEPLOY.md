@@ -26,12 +26,8 @@ Worker → **Settings** → **Variables and secrets** → add a secret:
 | `EMAIL_MODE` | `resend` | `show` returns codes on screen (local only). |
 | `CATALOG_MODE` | `live` | `fixture` gives offline search results (tests). |
 
-## 4. A domain (optional)
+## 4. Domain
 
-To serve it on its own domain, add the zone to this Cloudflare account and add to `wrangler.jsonc`:
+Live at **listiegram.xyz** and **www.listiegram.xyz** (`routes` in `wrangler.jsonc`). The zone must be in this Cloudflare account; the deploy creates the DNS records itself.
 
-```jsonc
-"routes": [{ "pattern": "listiegram.com", "custom_domain": true }]
-```
-
-Then update `EMAIL_FROM` to an address on that domain (verify it in Resend first).
+To send sign-in emails from the domain, verify listiegram.xyz in Resend, then set `EMAIL_FROM` to e.g. `Listiegram <hello@listiegram.xyz>`.

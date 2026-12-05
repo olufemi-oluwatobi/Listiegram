@@ -8,7 +8,7 @@ import type { ItemKind } from '../../shared/forms';
 import type { Env } from '../env';
 import { imageUrl } from './util';
 
-const UA = 'Listiegram/1.0 (lists app; contact: hello@listiegram.app)';
+const UA = 'Listiegram/1.0 (lists app; https://listiegram.xyz)';
 const DAY = 86400;
 
 async function getJson(url: string): Promise<any> {
