@@ -1,0 +1,35 @@
+{
+  // Listiegram: one Worker serves the React app (dist/), the API (/api/*) and the share pages (/@handle/list).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "listiegram",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  // `npx wrangler deploy` (Cloudflare's default deploy command) builds the React app first, then deploys.
+  "build": { "command": "npm run build:web", "watch_dir": "web/src" },
+  // The Worker runs first for the API and for share pages (it adds link-preview tags to /@handle pages); everything else is the app.
+  "assets": { "directory": "dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*", "/@*"] },
+  // No ids needed: the first deploy creates the D1 database and the R2 bucket by these names,
+  // and the Worker creates its own tables on first start (worker/do/schema.ts).
+  "d1_databases": [{ "binding": "DB", "database_name": "listiegram", "migrations_dir": "migrations" }],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "listiegram-media" }],
+  "durable_objects": { "bindings": [{ "name": "SCHEMA", "class_name": "Schema" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Schema"] }],
+  "rules": [{ "type": "Text", "globs": ["**/*.sql"], "fallthrough": true }],
+  "observability": { "enabled": true },
+  "vars": {
+    "EMAIL_MODE": "resend",                                   // "resend" (secret RESEND_API_KEY) or "show" (local: the code is returned)
+    "EMAIL_FROM": "Listiegram <listiegram@vanasbay.living>",  // any address on a domain verified in Resend
+    "ADMIN_EMAILS": "olufemiotosin@gmail.com",
+    "CATALOG_MODE": "live"                                    // "live" (Open Library, iTunes, Photon) or "fixture" (offline tests)
+  },
+  "env": {
+    "local": {
+      "d1_databases": [{ "binding": "DB", "database_name": "listiegram", "database_id": "local", "migrations_dir": "migrations" }],
+      "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "listiegram-media" }],
+      "durable_objects": { "bindings": [{ "name": "SCHEMA", "class_name": "Schema" }] },
+      "vars": { "EMAIL_MODE": "show", "EMAIL_FROM": "Listiegram <hello@localhost>", "ADMIN_EMAILS": "admin@listie.local", "CATALOG_MODE": "fixture" }
+    }
+  }
+}
