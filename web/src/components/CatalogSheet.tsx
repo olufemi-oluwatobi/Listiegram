@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { formById, KIND_LABEL, type ItemKind } from '../../../shared/forms';
 import type { CatalogItem, List } from '../../../shared/types';
 import { api, errText, upload } from '../lib/api';
+import { itunesSearch } from '../lib/itunes';
 import { useSession } from '../lib/session';
 import { coverAspect } from '../render/draw';
 import { Ic, Sheet, Switch } from '../ui';
@@ -33,6 +34,7 @@ export function CatalogSheet({ list, open, onClose, onChange, startOwn = false }
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [added, setAdded] = useState<Map<string, string>>(new Map());   // result → list item id
   const [own, setOwn] = useState(startOwn);
+  const [sourceDown, setSourceDown] = useState(false);
   const max = Math.min(12, form.max);
   const full = list.items.length >= max;
 
@@ -41,8 +43,15 @@ export function CatalogSheet({ list, open, onClose, onChange, startOwn = false }
     if (!open || own) return;
     let on = true;
     const t = setTimeout(() => {
-      api<{ results: CatalogItem[] }>(`/catalog/search?kind=${kind}&q=${encodeURIComponent(q.trim())}`)
-        .then(r => on && setResults(r.results)).catch(() => on && setResults([]));
+      const term = q.trim();
+      const ours = api<{ results: CatalogItem[] }>(`/catalog/search?kind=${kind}&q=${encodeURIComponent(term)}`).then(r => r.results).catch(() => [] as CatalogItem[]);
+      const apple = term && (kind === 'music' || kind === 'film') ? itunesSearch(kind, term).then(r => ({ r, ok: true }), () => ({ r: [] as CatalogItem[], ok: false })) : Promise.resolve({ r: [] as CatalogItem[], ok: true });
+      void Promise.all([ours, apple]).then(([a, b]) => {
+        if (!on) return;
+        const seen = new Set(a.map(keyOf));
+        setResults([...a, ...b.r.filter(x => !seen.has(keyOf(x)))].slice(0, 24));
+        setSourceDown(!b.ok);
+      });
     }, q ? 280 : 0);
     return () => { on = false; clearTimeout(t); };
   }, [kind, q, open, own]);
@@ -113,7 +122,7 @@ export function CatalogSheet({ list, open, onClose, onChange, startOwn = false }
                 </li>
               );
             })}
-            {results && q && results.length === 0 && <li className="py-8 text-center text-[14px] text-mute">Nothing found for “{q}”. Add it yourself below.</li>}
+            {results && q && results.length === 0 && <li className="py-8 text-center text-[14px] text-mute">{sourceDown ? `Couldn't reach the ${TAB_LABEL[kind].toLowerCase()} catalog. Try again in a moment, or add it yourself below.` : `Nothing found for “${q}”. Add it yourself below.`}</li>}
           </ul>
           <div className="flex flex-col gap-2.5 border-t border-[#23202e] px-5 pb-6 pt-3">
             <span className="text-center text-[13px] text-mute">Not in the catalog? Your own photo works too.</span>
